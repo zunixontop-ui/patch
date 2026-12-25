@@ -172,9 +172,6 @@ local Config = {
     -- Ammo
     InfiniteAmmo = false,
 
-    -- Countermeasures
-    AutoFlare = false,
-
     -- Firesound (triggers with Bullet Tracer)
     FiresoundEnabled = false,
     FiresoundPlaySound = true,
@@ -234,11 +231,6 @@ local State = {
     CameraPlus = nil,
     LastCameraPlusScan = 0,
     FOVHeld = nil,
-    Keybinds = nil,
-    LastKeybindsScan = 0,
-    OrigKeybindsIsDown = nil,
-    FlareUntil = 0,
-    LastFlare = 0,
     OrigFogStart = nil, OrigFogEnd = nil,
     OrigAtmoDensity = setmetatable({}, { __mode = "k" }),
     OrigAtmoHaze = setmetatable({}, { __mode = "k" }),
@@ -835,37 +827,80 @@ if toggleParent then
 end
 
 do
-    local btnSize = IS_MOBILE and 42 or 36
+    local btnSize = IS_MOBILE and 46 or 40
     local tBtn = Instance.new("TextButton")
     tBtn.Name = "ToggleBtn"
     tBtn.Size = UDim2.fromOffset(btnSize, btnSize)
     tBtn.Position = UDim2.new(0, 14, 0.5, -math.floor(btnSize * 0.5))
-    tBtn.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
-    tBtn.BackgroundTransparency = 0.1
+    tBtn.BackgroundColor3 = Color3.fromRGB(16, 19, 27)
+    tBtn.BackgroundTransparency = 0.06
     tBtn.BorderSizePixel = 0
     tBtn.AutoButtonColor = false
-    tBtn.Font = Enum.Font.GothamBold
-    tBtn.TextSize = IS_MOBILE and 16 or 14
-    tBtn.TextColor3 = Color3.fromRGB(96, 205, 255)
-    tBtn.Text = "R"
+    tBtn.Text = ""
     tBtn.Active = true
     tBtn.Parent = toggleGui
 
-    local tCorner = Instance.new("UICorner", tBtn)
-    tCorner.CornerRadius = UDim.new(0, 10)
+    Instance.new("UICorner", tBtn).CornerRadius = UDim.new(1, 0)
+
+    local bgGrad = Instance.new("UIGradient", tBtn)
+    bgGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(26, 32, 46)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 14, 20)),
+    })
+    bgGrad.Rotation = 135
+
     local tStroke = Instance.new("UIStroke", tBtn)
-    tStroke.Color = Color3.fromRGB(96, 205, 255)
-    tStroke.Thickness = 1.2
-    tStroke.Transparency = 0.25
+    tStroke.Color = Color3.fromRGB(255, 255, 255)
+    tStroke.Thickness = 1.5
+    tStroke.Transparency = 0.15
+
+    local strokeGrad = Instance.new("UIGradient", tStroke)
+    strokeGrad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 235, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(52, 211, 153)),
+    })
+    strokeGrad.Rotation = 45
+
+    local innerRing = Instance.new("Frame", tBtn)
+    innerRing.AnchorPoint = Vector2.new(0.5, 0.5)
+    innerRing.Position = UDim2.fromScale(0.5, 0.5)
+    innerRing.Size = UDim2.new(1, -8, 1, -8)
+    innerRing.BackgroundTransparency = 1
+    innerRing.BorderSizePixel = 0
+    Instance.new("UICorner", innerRing).CornerRadius = UDim.new(1, 0)
+    local innerStroke = Instance.new("UIStroke", innerRing)
+    innerStroke.Color = Color3.fromRGB(96, 205, 255)
+    innerStroke.Thickness = 1
+    innerStroke.Transparency = 0.65
+
+    local iconLbl = Instance.new("TextLabel", tBtn)
+    iconLbl.Size = UDim2.fromScale(1, 1)
+    iconLbl.BackgroundTransparency = 1
+    iconLbl.Font = Enum.Font.GothamBold
+    iconLbl.TextSize = IS_MOBILE and 17 or 15
+    iconLbl.TextColor3 = Color3.fromRGB(238, 246, 255)
+    iconLbl.Text = "R"
 
     local dot = Instance.new("Frame", tBtn)
-    dot.Size = UDim2.fromOffset(7, 7)
-    dot.Position = UDim2.new(1, -10, 0, 3)
+    dot.Size = UDim2.fromOffset(9, 9)
+    dot.Position = UDim2.new(1, -10, 1, -10)
     dot.BackgroundColor3 = Color3.fromRGB(52, 211, 153)
     dot.BorderSizePixel = 0
     Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    local dotStroke = Instance.new("UIStroke", dot)
+    dotStroke.Color = Color3.fromRGB(14, 16, 22)
+    dotStroke.Thickness = 1.5
 
     local uiVisible = true
+    local activeSeq = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 235, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(52, 211, 153)),
+    })
+    local hiddenSeq = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 125, 140)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(75, 80, 95)),
+    })
+
     local function toggleMainUI()
         uiVisible = not uiVisible
         local okMin = pcall(function()
@@ -879,7 +914,8 @@ do
             uiVisible = not FluentWindow.Minimized
         end
         dot.BackgroundColor3 = uiVisible and Color3.fromRGB(52, 211, 153) or Color3.fromRGB(248, 113, 113)
-        tStroke.Color = uiVisible and Color3.fromRGB(96, 205, 255) or Color3.fromRGB(110, 115, 130)
+        strokeGrad.Color = uiVisible and activeSeq or hiddenSeq
+        innerStroke.Color = uiVisible and Color3.fromRGB(96, 205, 255) or Color3.fromRGB(130, 135, 150)
     end
 
     local dragging, moved, dragInput, startPos, startInputPos = false, false, nil, nil, nil
@@ -890,6 +926,9 @@ do
             dragInput = inp
             startInputPos = inp.Position
             startPos = tBtn.Position
+            TweenService:Create(tBtn, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                Size = UDim2.fromOffset(btnSize - 4, btnSize - 4)
+            }):Play()
         end
     end))
     table.insert(State.Connections, UserInputService.InputChanged:Connect(function(inp)
@@ -911,6 +950,9 @@ do
         if inp == dragInput or inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
             dragging = false
             dragInput = nil
+            TweenService:Create(tBtn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Size = UDim2.fromOffset(btnSize, btnSize)
+            }):Play()
             if not moved then toggleMainUI() end
         end
     end))
@@ -1529,8 +1571,6 @@ task.spawn(function()
     end
 end)
 
-local bindKeybinds, triggerFlare
-
 -- Combat UI
 SafeSelectTab(CombatTab)
 pcall(function()
@@ -1596,18 +1636,6 @@ pcall(function()
         Callback = function(v) Config.InfiniteAmmo = v end,
     })
     RegRefresh(function() InfiniteAmmoToggle:Set(Config.InfiniteAmmo) end)
-
-    CombatTab:CreateSection("Countermeasures")
-    local AutoFlareToggle = CombatTab:CreateToggle({
-        Name = "Auto Flare", CurrentValue = Config.AutoFlare, Flag = "AutoFlare",
-        Callback = function(v) Config.AutoFlare = v; if v then pcall(bindKeybinds) end end,
-    })
-    RegRefresh(function() AutoFlareToggle:Set(Config.AutoFlare) end)
-
-    CombatTab:CreateButton({
-        Name = "Flare Now (Test)",
-        Callback = function() pcall(triggerFlare) end,
-    })
 end)
 
 -- Infinite Ammo loop (from index.lua Hyper.ammoStep)
@@ -1641,85 +1669,6 @@ task.spawn(function()
         if Config.InfiniteAmmo then
             RunService.Heartbeat:Wait()
             pcall(stepInfiniteAmmo)
-        else
-            task.wait(0.1)
-        end
-    end
-end)
-
--- Countermeasures (Auto Flare from main.lua)
-local WARN_WORDS = { "MISSILE", "LAUNCH", "RWR", "LOCK", "INCOMING", "SAM", "FOX" }
-
-bindKeybinds = function()
-    if State.Keybinds and State.OrigKeybindsIsDown then return State.Keybinds end
-    local now = os.clock()
-    if now - (State.LastKeybindsScan or 0) < 1 then return State.Keybinds end
-    State.LastKeybindsScan = now
-    if type(getgc) ~= "function" then return nil end
-    local ok, gc = pcall(getgc, true)
-    if not ok or type(gc) ~= "table" then return nil end
-    for i = 1, #gc do
-        local v = gc[i]
-        if type(v) == "table"
-            and type(rawget(v, "isDown")) == "function"
-            and rawget(v, "isPad") ~= nil
-            and rawget(v, "inputName") ~= nil
-            and rawget(v, "nameLabel") ~= nil then
-            State.Keybinds = v
-            if not State.OrigKeybindsIsDown then
-                State.OrigKeybindsIsDown = v.isDown
-                v.isDown = function(a, b)
-                    local action = a
-                    if type(a) == "table" then action = b end
-                    if action == "Countermeasures" and State.FlareUntil and os.clock() < State.FlareUntil then
-                        return true
-                    end
-                    return State.OrigKeybindsIsDown(a, b)
-                end
-            end
-            return v
-        end
-    end
-    return nil
-end
-
-local function warningActive()
-    local gui = LP.PlayerGui:FindFirstChild("GUI")
-    local frame = gui and gui:FindFirstChild("Warning")
-    if not frame then return false end
-    if frame:IsA("GuiObject") and not frame.Visible then return false end
-    for _, d in ipairs(frame:GetDescendants()) do
-        if d:IsA("TextLabel") and d.Text ~= "" and d.Visible and d.TextTransparency < 0.95 then
-            local text = d.Text:upper()
-            for _, word in ipairs(WARN_WORDS) do
-                if text:find(word, 1, true) then return true end
-            end
-        end
-    end
-    return false
-end
-
-triggerFlare = function()
-    bindKeybinds()
-    local now = os.clock()
-    State.FlareUntil = now + 0.18
-    State.LastFlare = now
-end
-
-local function stepAutoFlare()
-    if not Config.AutoFlare then return end
-    bindKeybinds()
-    local now = os.clock()
-    if warningActive() and (now - (State.LastFlare or 0) > 1.1) then
-        triggerFlare()
-    end
-end
-
-task.spawn(function()
-    while State.Running do
-        if Config.AutoFlare then
-            RunService.Heartbeat:Wait()
-            pcall(stepAutoFlare)
         else
             task.wait(0.1)
         end
@@ -3094,13 +3043,6 @@ function API.Unload()
     Config.MasterHitbox = false
     Config.ESPEnabled = false
     Config.InfiniteAmmo = false
-    Config.AutoFlare = false
-    State.FlareUntil = 0
-
-    if State.Keybinds and State.OrigKeybindsIsDown then
-        pcall(function() State.Keybinds.isDown = State.OrigKeybindsIsDown end)
-        State.OrigKeybindsIsDown = nil
-    end
 
     if Weapon.new_bullet ~= OriginalNewBullet then Weapon.new_bullet = OriginalNewBullet end
     for _, connection in ipairs(State.Connections) do pcall(function() connection:Disconnect() end) end
